@@ -1,0 +1,244 @@
+﻿<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8fafd">
+  <title>재질 목록</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="page">
+    <header class="intro">
+      <span class="eyebrow">MATERIAL CATALOG</span>
+      <h1>재질 목록</h1>
+      <p>엑셀에 등록된 재질과 계산용 밀도를 확인하세요.</p>
+    </header>
+    <section class="panel" aria-labelledby="list-heading">
+      <div class="panel-heading">
+        <div>
+          <h2 id="list-heading">등록된 재질</h2>
+          <p id="summary" class="summary">재질 정보를 불러오는 중입니다.</p>
+        </div>
+        <button id="refresh" class="refresh" type="button" aria-label="목록 새로고침">
+          <span aria-hidden="true">↻</span> 새로고침
+        </button>
+      </div>
+      <div class="toolbar">
+        <label class="search-box">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <span class="visually-hidden">재질 검색</span>
+          <input id="search" type="search" placeholder="재질명 또는 코드 검색" autocomplete="off">
+        </label>
+        <label class="filter-label" for="active-filter">사용 상태</label>
+        <select id="active-filter">
+          <option value="all">전체</option>
+          <option value="Y">사용 중</option>
+          <option value="N">미사용</option>
+        </select>
+        <span id="count" class="count" aria-live="polite">불러오는 중</span>
+      </div>
+      <div class="material-picker">
+        <label class="field" for="material-select">
+          <span class="field-label">재질</span>
+          <select id="material-select" disabled>
+            <option value="">재질 목록을 불러오는 중</option>
+          </select>
+        </label>
+        <label class="field" for="density-value">
+          <span class="field-label">비중(계산용 밀도, g/cm³)</span>
+          <input id="density-value" type="text" value="" placeholder="재질 선택 시 표시" readonly>
+        </label>
+      </div>
+      <div class="item-selection">
+        <div class="selected-item-wrap">
+          <span class="field-label">선택한 품목</span>
+          <p id="selected-item" class="selected-item">품목을 선택하지 않았습니다.</p>
+        </div>
+        <button id="open-item-picker" class="refresh primary-button" type="button">품목 선택</button>
+      </div>
+      <div class="item-selection customer-selection">
+        <div class="selected-item-wrap">
+          <span class="field-label">선택한 거래처</span>
+          <p id="selected-customer" class="selected-item">거래처를 선택하지 않았습니다.</p>
+        </div>
+        <button id="open-customer-picker" class="refresh primary-button" type="button">거래처 선택</button>
+      </div>
+      <section class="calculator" aria-labelledby="calculator-heading">
+        <div class="calculator-heading">
+          <h2 id="calculator-heading">재질별 중량 계산</h2>
+          <p>부피와 수량을 입력하면 선택한 재질의 밀도로 계산합니다.</p>
+        </div>
+        <div class="calculator-grid">
+          <label class="field" for="volume-input">
+            <span class="field-label">개당 부피 (cm³)</span>
+            <input id="volume-input" type="number" min="0" step="any" placeholder="예: 250">
+          </label>
+          <label class="field" for="quantity-input">
+            <span class="field-label">수량 (개)</span>
+            <input id="quantity-input" type="number" min="1" step="1" value="1">
+          </label>
+          <label class="field result-field" for="unit-weight">
+            <span class="field-label">개당 중량 (kg)</span>
+            <input id="unit-weight" type="text" readonly placeholder="계산 결과">
+          </label>
+          <label class="field result-field" for="total-weight">
+            <span class="field-label">총중량 (kg)</span>
+            <input id="total-weight" type="text" readonly placeholder="계산 결과">
+          </label>
+        </div>
+        <p id="calculator-status" class="calculator-status" role="status" aria-live="polite">재질을 선택하고 부피를 입력하세요.</p>
+        <p class="formula">계산식: 밀도 (g/cm³) × 부피 (cm³) ÷ 1,000 = 개당 중량 (kg)</p>
+        <div class="order-actions">
+          <p id="order-status" class="order-status" role="status" aria-live="polite">품목·거래처·재질을 선택하고 부피와 수량을 입력한 뒤 저장하세요.</p>
+          <button id="submit-order" class="refresh primary-button" type="button">주문 저장</button>
+        </div>
+      </section>
+      <p id="selection-status" class="status" role="status" aria-live="polite"></p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">코드</th><th scope="col">재질명</th><th scope="col">밀도 (g/cm³)</th><th scope="col">사용 여부</th><th scope="col">비고</th></tr></thead>
+          <tbody id="materials"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty" hidden>검색 조건에 맞는 재질이 없습니다.</div>
+    </section>
+    <section class="panel order-history" aria-labelledby="orders-heading">
+      <div class="panel-heading">
+        <div>
+          <h2 id="orders-heading">저장된 주문</h2>
+          <p class="summary">서버에 저장된 요청ID와 계산값입니다. 새로고침 후에도 유지됩니다.</p>
+        </div>
+        <button id="refresh-orders" class="refresh" type="button">목록 새로고침</button>
+      </div>
+      <p id="orders-status" class="status" role="status" aria-live="polite">저장된 주문을 불러오는 중입니다.</p>
+      <div class="table-wrap">
+        <table class="orders-table">
+          <thead><tr><th scope="col">요청 ID</th><th scope="col">거래처</th><th scope="col">품목</th><th scope="col">재질</th><th scope="col">적용 밀도 (g/cm³)</th><th scope="col">부피 (cm³)</th><th scope="col">수량</th><th scope="col">개당 중량 (kg)</th><th scope="col">총중량 (kg)</th><th scope="col"><span class="visually-hidden">메일 미리보기</span></th><th scope="col"><span class="visually-hidden">삭제</span></th></tr></thead>
+          <tbody id="orders"></tbody>
+        </table>
+      </div>
+      <div id="orders-empty" class="empty" hidden>저장된 주문이 없습니다.</div>
+    </section>
+    <dialog id="delete-order-dialog" class="item-dialog delete-order-dialog" aria-labelledby="delete-order-title">
+      <section class="dialog-card">
+        <header class="dialog-heading">
+          <div>
+            <h2 id="delete-order-title">주문 삭제 확인</h2>
+            <p>다음 주문을 삭제할까요? 삭제 후에는 되돌릴 수 없습니다.</p>
+          </div>
+          <button id="close-delete-dialog" class="icon-button" type="button" aria-label="닫기">×</button>
+        </header>
+        <dl class="delete-order-details">
+          <div><dt>요청 ID</dt><dd id="delete-request-id"></dd></div>
+          <div><dt>거래처</dt><dd id="delete-customer"></dd></div>
+          <div><dt>품목</dt><dd id="delete-item"></dd></div>
+        </dl>
+        <p id="delete-status" class="dialog-status" role="status" aria-live="polite"></p>
+        <footer class="dialog-footer delete-dialog-footer">
+          <button id="cancel-delete-order" class="refresh" type="button">취소</button>
+          <button id="confirm-delete-order" class="refresh danger-button" type="button">삭제</button>
+        </footer>
+      </section>
+    </dialog>
+    <dialog id="mail-preview-dialog" class="item-dialog mail-preview-dialog" aria-labelledby="mail-preview-title">
+      <section class="dialog-card">
+        <header class="dialog-heading">
+          <div>
+            <h2 id="mail-preview-title">메일 미리보기</h2>
+            <p>저장된 주문 기록으로 본문을 만들었습니다. 확인 후 .eml 파일만 생성하며 실제 발송하지 않습니다.</p>
+          </div>
+          <button id="close-mail-preview" class="icon-button" type="button" aria-label="닫기">×</button>
+        </header>
+        <div class="mail-preview-fields">
+          <label class="field" for="mail-recipient">
+            <span class="field-label">수신자 (1명)</span>
+            <input id="mail-recipient" type="email" autocomplete="email" placeholder="name@example.com" required>
+          </label>
+          <label class="field" for="mail-subject">
+            <span class="field-label">제목</span>
+            <input id="mail-subject" type="text" readonly>
+          </label>
+          <label class="field" for="mail-body">
+            <span class="field-label">본문</span>
+            <textarea id="mail-body" rows="12" readonly></textarea>
+          </label>
+        </div>
+        <p id="mail-preview-status" class="dialog-status" role="status" aria-live="polite"></p>
+        <footer class="dialog-footer mail-dialog-footer">
+          <a id="eml-download" class="refresh download-link" hidden>미리보기 .eml 다운로드</a>
+          <span class="dialog-spacer"></span>
+          <button id="cancel-mail-preview" class="refresh" type="button">취소</button>
+          <button id="create-eml" class="refresh primary-button" type="button">미리보기 .eml 생성</button>
+        </footer>
+      </section>
+    </dialog>
+    <dialog id="item-dialog" class="item-dialog" aria-labelledby="item-dialog-title">
+      <section class="dialog-card">
+        <header class="dialog-heading">
+          <div>
+            <h2 id="item-dialog-title">품목 검색</h2>
+            <p>코드, 품목명 또는 규격으로 검색하세요.</p>
+          </div>
+          <button id="close-item-dialog" class="icon-button" type="button" aria-label="닫기">×</button>
+        </header>
+        <form id="item-search-form" class="item-search-form" role="search">
+          <label class="search-box item-search-box">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <span class="visually-hidden">품목 검색</span>
+            <input id="item-query" type="search" placeholder="예: 플랜지, DN100, I001" autocomplete="off">
+          </label>
+          <button class="refresh primary-button" type="submit">검색</button>
+        </form>
+        <p id="item-search-status" class="dialog-status" role="status" aria-live="polite"></p>
+        <div class="item-results-wrap">
+          <table class="item-results">
+            <thead><tr><th scope="col">코드</th><th scope="col">품목명</th><th scope="col">규격</th><th scope="col"><span class="visually-hidden">선택</span></th></tr></thead>
+            <tbody id="item-results"></tbody>
+          </table>
+        </div>
+        <footer class="dialog-footer">
+          <span id="item-result-count" class="summary"></span>
+          <button id="cancel-item-dialog" class="refresh" type="button">취소</button>
+        </footer>
+      </section>
+    </dialog>
+    <dialog id="customer-dialog" class="item-dialog" aria-labelledby="customer-dialog-title">
+      <section class="dialog-card">
+        <header class="dialog-heading">
+          <div>
+            <h2 id="customer-dialog-title">거래처 검색</h2>
+            <p>거래처코드, 거래처명 또는 담당자로 검색하세요.</p>
+          </div>
+          <button id="close-customer-dialog" class="icon-button" type="button" aria-label="닫기">×</button>
+        </header>
+        <form id="customer-search-form" class="item-search-form" role="search">
+          <label class="search-box item-search-box">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <span class="visually-hidden">거래처 검색</span>
+            <input id="customer-query" type="search" placeholder="예: 한빛기계, 김하늘, C001" autocomplete="off">
+          </label>
+          <button class="refresh primary-button" type="submit">검색</button>
+        </form>
+        <p id="customer-search-status" class="dialog-status" role="status" aria-live="polite"></p>
+        <div class="item-results-wrap">
+          <table class="item-results">
+            <thead><tr><th scope="col">거래처코드</th><th scope="col">거래처명</th><th scope="col">담당자</th><th scope="col"><span class="visually-hidden">선택</span></th></tr></thead>
+            <tbody id="customer-results"></tbody>
+          </table>
+        </div>
+        <footer class="dialog-footer">
+          <span id="customer-result-count" class="summary"></span>
+          <button id="cancel-customer-dialog" class="refresh" type="button">취소</button>
+        </footer>
+      </section>
+    </dialog>
+    <footer>자료 출처: excel/재질정보.xlsx · excel/품목내역.xlsx · excel/거래처내역.xlsx</footer>
+  </main>
+</body>
+</html>
+
+
+
